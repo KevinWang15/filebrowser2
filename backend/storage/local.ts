@@ -133,7 +133,7 @@ export class LocalStorage implements StorageBackend, SequentialUploadBackend, Di
         try {
           const info = await lstat(join(native, e.name))
           return info.isFile() || info.isDirectory() ? this.entry(path, info) : null
-        } catch (error) { if (isFsError(error, 'ENOENT')) return null; throw error }
+        } catch (error) { if (isFsError(error, 'ENOENT') || isFsError(error, 'EACCES') || isFsError(error, 'EPERM')) return null; throw error }
       }))
       result.push(...batch.filter((e): e is FileEntry => e !== null))
     }

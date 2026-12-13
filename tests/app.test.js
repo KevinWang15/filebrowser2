@@ -263,6 +263,25 @@ test('unsupported native filenames do not prevent browsing addressable files',as
   assert.equal((await f.request(`/targets/${f.targetId}/files/content?path=`+encodeURIComponent('/notes\\draft.txt'))).status,400)
 })
 
+test('inaccessible child entries do not prevent browsing their parent', async t => {
+  const f = await fixture(t)
+  await mkdir(join(f.options.storageRoot, '.gvfs'))
+  await writeFile(join(f.options.storageRoot, 'visible.txt'), 'fixture')
+  let code = 'EACCES'
+  const entry = LocalStorage.prototype.entry
+  t.mock.method(LocalStorage.prototype, 'entry', function(path, info) {
+    if (path === '/.gvfs') throw Object.assign(new Error('Storage access was denied'), { code })
+    return entry.call(this, path, info)
+  })
+  for (code of ['EACCES', 'EPERM']) {
+    const response = await f.request(`/targets/${f.targetId}/files`)
+    assert.equal(response.status, 200, await response.clone().text())
+    const entries = (await response.json()).entries
+    assert.ok(entries.some(entry => entry.name === 'visible.txt'))
+    assert.ok(!entries.some(entry => entry.name === '.gvfs'))
+  }
+})
+
 test('HEAD downloads return file and range metadata without reading the payload',async t=>{
   const f=await fixture(t),data=Buffer.from('metadata without a payload read')
   await writeFile(join(f.options.storageRoot,'file #1.txt'),data)
